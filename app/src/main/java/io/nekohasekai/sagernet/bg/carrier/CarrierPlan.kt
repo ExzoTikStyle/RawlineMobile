@@ -55,8 +55,11 @@ class CarrierPlan private constructor(
             profile is Freeturn -> {
                 if(profile.provider == "direct") profile
                 else {
-                    val token = AccountLab.turnAccount("freeturn", profile.server, profile.serverPort, "vk", interactive)?.string("token").orEmpty()
-                    copyOf(profile).also { it.vkToken = token }
+                    val choice = AccountLab.profileAccount("freeturn", profile.server, profile.serverPort)
+                    val slot = checkNotNull(AccountLab.chooseSlot("freeturn", choice, AccountLab.linkedVk(), "vk"))
+                    val account = AccountLab.vk(slot)
+                    val token = account.tokenForCalls(interactive)
+                    profile.forAccount { account.hashes(1, interactive).single() }.also { it.vkToken = token }
                 }
             }
             profile is Qwdtt && profile.type in listOf("qwdtt","wdttplus") && AccountLab.profileAccount(profile.type,profile.server,profile.serverPort,profile.password,if(profile.preferTeams) "teams" else "")=="teams" ->
@@ -76,7 +79,7 @@ class CarrierPlan private constructor(
         /** A configuration check only: the account is the launch's, so a stand-in takes its place. */
         internal fun forValidation(profile: NativeCarrier): NativeCarrier = when {
             profile is Mrtt -> (copyOf(profile) as Mrtt).also { it.turnAccount = jsonObjectOf("provider" to profile.provider, "token" to "validation") }
-            profile is Freeturn -> copyOf(profile).also { it.vkToken = "validation" }
+            profile is Freeturn -> (if (profile.provider == "direct") copyOf(profile) else profile.forAccount { "validation" }).also { it.vkToken = "validation" }
             profile is Csqtt -> (copyOf(profile) as Csqtt).also { it.hashSource="auto_js"; it.vkAnonPath="auto_js"; it.vkAccessToken="validation" }
             profile is Qwdtt ->
                 copyOf(profile).also { it.turnAccount = jsonObjectOf("provider" to "vk", "token" to "validation") }

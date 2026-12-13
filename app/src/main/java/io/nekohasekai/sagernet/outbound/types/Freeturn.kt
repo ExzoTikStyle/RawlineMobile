@@ -54,6 +54,12 @@ class Freeturn : Outbound("freeturn"), NativeCarrier {
     /** A bare hash from the hash screen is a call link too. */
     private fun linkList() = callLinks(links)
 
+    internal fun forAccount(call: () -> String): Freeturn {
+        if (links.isBlank()) return withCalls(listOf(call()))
+        require(linkList().isNotEmpty()) { "Проверьте ссылку на звонок VK" }
+        return Freeturn().also { check(it.parseFromJson(exportToJson())) }
+    }
+
     /** A launch-only copy, as for qWDTT: account calls stay out of stored profiles, exports and subscriptions. */
     fun withCalls(hashes: List<String>): Freeturn {
         val copy = Freeturn()

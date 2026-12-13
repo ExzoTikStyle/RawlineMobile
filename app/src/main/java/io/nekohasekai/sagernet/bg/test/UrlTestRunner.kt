@@ -34,7 +34,7 @@ internal class UrlTestRunner(session: TestSession) : LatencySweep(session) {
         // qWDTT and CSQTT both ask VK for credentials: one budget for the two, so a sweep stays below VK's limits.
         val (vk,native)=all.partition { it.type in listOf("qwdtt","csqtt","mrtt","wdttplus","freeturn") }
         launch {
-            runIndependentProbes(regular, MAX_PARALLEL_PROBES, { session.cancelled }) { profile ->
+            runIndependentProbes(regular, session.options.concurrency.takeIf { it > 0 }?.coerceAtMost(MAX_PARALLEL_PROBES) ?: MAX_PARALLEL_PROBES, { session.cancelled }) { profile ->
                 super.run(listOf(profile))
             }
         }
@@ -67,6 +67,23 @@ internal class UrlTestRunner(session: TestSession) : LatencySweep(session) {
     }
 
     override suspend fun measure(probe: TestProbe, batch: List<ProxyEntity>, emit: (ProbeResult) -> Unit) {
+        // A single, independent HTTP retry after transient DNS/connection failures.
+        // Never repeat account negotiation or turn a successful TCP dial into a latency result.
+        if (probe.profileIds.size == 1 && probe.carrierPlans.isEmpty() && batch.none { it.isVpnProfile() }) {
+            val first = AtomicReference<ProbeResult?>()
+            measureOnce(probe, batch) { first.set(it) }
+            val result = first.get() ?: return
+            if (!session.cancelled && retryUrlFailure(result.error)) {
+                kotlinx.coroutines.delay(250)
+                if (!session.cancelled) measureOnce(probe, batch) { first.set(it) }
+            }
+            if (!session.cancelled) emit(first.get() ?: result)
+            return
+        }
+        measureOnce(probe, batch, emit)
+    }
+
+    private suspend fun measureOnce(probe: TestProbe, batch: List<ProxyEntity>, emit: (ProbeResult) -> Unit) {
         val accepting = AtomicBoolean(true)
         val timeout = if (probe.carrierPlans.isNotEmpty()) relayTimeoutMs.toInt() else session.options.timeoutMs
         try {
