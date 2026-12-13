@@ -35,6 +35,7 @@ class RemoteLanAndSharingTest {
             assertNull(result.error)
             val root = JsonInput.parseObject(result.coreConfig)
             val remote = root.obj("dns").array("servers").filterIsInstance<JsonObject>().single { it.string("tag")=="dns-remote" }
+            assertEquals("udp/wireguard",result.tunnelDnsLabel)
             assertEquals("192.168.1.1",remote.string("server"))
             assertEquals("proxy",remote.string("detour"))
             assertEquals("proxy",root.obj("route").string("final"))

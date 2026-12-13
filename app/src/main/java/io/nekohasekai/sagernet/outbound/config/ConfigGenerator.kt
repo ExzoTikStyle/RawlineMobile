@@ -155,6 +155,7 @@ class ConfigGenerator @JvmOverloads constructor(
         val anyXray = state.isXrayNeeded || state.xrayFullConfigs.isNotEmpty()
         return GeneratedConfig(
             coreConfig = state.coreConfig.toCompact(),
+            tunnelDnsLabel = state.tunnelDnsLabel,
             xrayConfig = if (state.isXrayNeeded) state.xrayConfig.toCompact() else null,
             needXray = state.isXrayNeeded,
             xrayDnsStrategy = if (anyXray) buildContext.xrayOutboundDomainStrategy() else "",
@@ -675,6 +676,7 @@ class ConfigGenerator @JvmOverloads constructor(
 
         return GeneratedConfig(
             coreConfig = state.coreConfig.toCompact(),
+            tunnelDnsLabel = state.tunnelDnsLabel,
             xrayConfig = if (state.isXrayNeeded) state.xrayConfig.toCompact() else null,
             needXray = state.isXrayNeeded,
             xrayDnsStrategy = xrayDnsStrategy,
@@ -1232,6 +1234,13 @@ class ConfigGenerator @JvmOverloads constructor(
                 // Xray resolves through this server's transport and cannot carry udp or quic (:882-885).
                 if (state.proxyUsesXray && (remoteDnsObj.string("type") == "udp" || remoteDnsObj.string("type") == "quic")) {
                     remoteDnsObj = DnsServers.buildDnsObj(DnsServers.upgradeUdpDnsToDoH(remoteDnsObj.string("server")))
+                }
+                if (index == 0) {
+                    state.tunnelDnsLabel = when {
+                        state.sstpDnsTag.isNotEmpty() -> "tcp/sstp"
+                        state.wireGuardDns.isNotEmpty() && !state.proxyUsesXray -> "udp/wireguard"
+                        else -> null
+                    }
                 }
                 remoteDnsObj["tag"] = tags[index]
                 remoteDnsObj["domain_resolver"] = Tags.DNS_LOCAL
