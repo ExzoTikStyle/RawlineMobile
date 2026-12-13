@@ -13,6 +13,38 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RemoteLanAndSharingTest {
+    @Test fun routerManagedWireGuardUsesRouterDnsWithoutLocalSiteRules() {
+        val wg = app.rawline.mobile.outbound.types.WireGuard()
+        assertTrue(wg.parseFromLink("""
+            [Interface]
+            PrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+            Address = 10.10.0.2/32, fd00::a0a:2/128
+            DNS = 192.168.1.1
+            MTU = 1376
+            [Peer]
+            PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=
+            AllowedIPs = 0.0.0.0/0, ::/0
+            PersistentKeepalive = 25
+            Endpoint = 192.0.2.1:51820
+        """.trimIndent()))
+        val saved = app.rawline.mobile.outbound.types.WireGuard()
+        assertTrue(saved.parseFromJson(wg.exportToJson()))
+        for (bypass in listOf(false, true)) {
+            val result = ConfigGenerator(ProfileProvider { saved }, GeneratorSettings(vpnMode=true, bypassLan=bypass,
+                remoteDns="https://cloudflare-dns.com/dns-query", blockQuic=true)).build(1)
+            assertNull(result.error)
+            val root = JsonInput.parseObject(result.coreConfig)
+            val remote = root.obj("dns").array("servers").filterIsInstance<JsonObject>().single { it.string("tag")=="dns-remote" }
+            assertEquals("192.168.1.1",remote.string("server"))
+            assertEquals("proxy",remote.string("detour"))
+            assertEquals("proxy",root.obj("route").string("final"))
+            val rules = root.obj("route").array("rules").filterIsInstance<JsonObject>()
+            assertTrue(rules.any { it.string("action")=="hijack-dns" })
+            assertFalse(rules.any { it.string("action")=="reject" && it.int("port")==443 })
+            assertEquals(1376,root.array("endpoints").filterIsInstance<JsonObject>().first { it.string("tag")=="proxy" }.int("mtu"))
+        }
+    }
+
     @Test fun wireGuardAllowedNetworksSurviveImportAndExport() {
         val config = """
             [Interface]
