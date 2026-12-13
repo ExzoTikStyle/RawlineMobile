@@ -59,7 +59,7 @@ class CarrierPlan private constructor(
                     copyOf(profile).also { it.vkToken = token }
                 }
             }
-            profile is Qwdtt && profile.type in listOf("qwdtt","wdttplus") && AccountLab.profileAccount(profile.type,profile.server,profile.serverPort,(profile as? Qwdtt)?.password.orEmpty())=="teams" ->
+            profile is Qwdtt && profile.type in listOf("qwdtt","wdttplus") && AccountLab.profileAccount(profile.type,profile.server,profile.serverPort,profile.password,if(profile.preferTeams) "teams" else "")=="teams" ->
                 copyOf(profile).also { it.teams=true }
             profile is Qwdtt -> {
                 val account = profile.turnAccount ?: AccountLab.turnAccount(profile.type, profile.server, profile.serverPort, "vk", interactive, profile.password)

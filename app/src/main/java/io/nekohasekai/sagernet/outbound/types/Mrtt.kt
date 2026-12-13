@@ -20,7 +20,7 @@ import javax.crypto.spec.SecretKeySpec
 class Mrtt:Qwdtt() {
     override val carrierKind get() = app.rawline.mobile.bg.carrier.CarrierKind.MRTT
     /** vk or max: whose call gives TURN. */
-    var provider="vk"
+    var provider=if(defaultTeams("mrtt")) "teams" else "vk"
     /** The link's server access (sa): pin, bp, prov, dns, dk. With dns and dk the server's account can serve this profile. */
     var serverAccess=""
     /** A v3 link's server binding (ProfileTurnBindings JSON), as the app stores it. */
@@ -65,7 +65,13 @@ class Mrtt:Qwdtt() {
             serverAccess.length<=2048 && binding.length<=8192
     }
 
-    override fun parseFromLink(link:String):Boolean = importLink(link)?.let(::parseFromJson) ?: false
+    override fun parseFromLink(link:String):Boolean {
+        val fields=importLink(link) ?: return false
+        if (!parseFromJson(fields)) return false
+        if (provider=="vk" && !hasServerBinding() && !fields.contains("use_server") &&
+            jsonObject(serverAccess)?.string("prov").isNullOrEmpty() && defaultTeams("mrtt")) provider="teams"
+        return true
+    }
 
     override fun exportToJson()=jsonObjectOf("type" to "mrtt","tag" to name,"server" to server,"server_port" to serverPort,"password" to password,
         "provider" to provider,"server_access" to serverAccess,"binding" to binding,"use_server" to useServer,"workers" to workers,

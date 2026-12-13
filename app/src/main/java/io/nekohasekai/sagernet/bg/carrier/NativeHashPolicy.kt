@@ -74,6 +74,7 @@ object NativeHashPolicy {
             if (it.hashSource == "manual") incoming.hashes = if (it.manualHashesOverride) it.hashes
                 else mergeSlots(incoming.hashes,it.hashes,it.hashSlots)
             // Everything below is the user's choice, kept like hashes and workers.
+            incoming.preferTeams=it.preferTeams
             incoming.mode=it.mode
             incoming.turnTcp=it.turnTcp
             incoming.captchaMode=it.captchaMode

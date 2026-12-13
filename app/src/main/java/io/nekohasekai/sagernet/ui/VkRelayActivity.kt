@@ -181,6 +181,9 @@ class VkRelayActivity : ThemedActivity() {
                     summaryProvider=ListPreference.SimpleSummaryProvider.getInstance()
                     setOnPreferenceChangeListener { _,new -> set(new.toString());true }
                 })
+            choice("qWDTT: вход",listOf("vk","teams"),listOf("Аккаунт VK (по умолчанию)","VK Teams (без аккаунта)"),{ DataStore.relayDefaultQwdttAuth }) { DataStore.relayDefaultQwdttAuth=it }
+            choice("TARVIS (WDTT Plus): вход",listOf("vk","teams"),listOf("Аккаунт VK (по умолчанию)","VK Teams (без аккаунта)"),{ DataStore.relayDefaultWdttplusAuth }) { DataStore.relayDefaultWdttplusAuth=it }
+            choice("MRTT: вход",listOf("vk","teams"),listOf("Аккаунт VK (по умолчанию)","VK Teams (без аккаунта)"),{ DataStore.relayDefaultMrttAuth }) { DataStore.relayDefaultMrttAuth=it }
             choice("qWDTT",listOf("wg","raw"),listOf("WG (по умолчанию)","RAW"),{ DataStore.relayDefaultQwdttMode }) { DataStore.relayDefaultQwdttMode=it }
             choice("WDTT на движке qWDTT",listOf("wg","raw"),listOf("WG (по умолчанию)","RAW"),{ DataStore.relayDefaultWdttPlusMode }) { DataStore.relayDefaultWdttPlusMode=it }
             choice("CSQTT: транспорт TURN",listOf("udp","tcp_tls"),listOf("UDP (по умолчанию)","TCP/TLS"),{ DataStore.relayDefaultCsqttTransport }) { DataStore.relayDefaultCsqttTransport=it }

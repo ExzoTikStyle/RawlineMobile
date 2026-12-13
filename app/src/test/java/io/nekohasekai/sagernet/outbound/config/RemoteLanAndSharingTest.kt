@@ -18,6 +18,7 @@ class RemoteLanAndSharingTest {
             [Interface]
             PrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
             Address = 10.0.0.2/32
+            DNS = 10.0.0.1, 10.0.0.3, 10.0.0.1
             [Peer]
             PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=
             AllowedIPs = 10.8.0.0/24, fd00:800::/64
@@ -42,6 +43,7 @@ class RemoteLanAndSharingTest {
             [Interface]
             PrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
             Address = 10.0.0.2/32
+            DNS = 10.0.0.1, 10.0.0.3, 10.0.0.1
             [Peer]
             PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAE=
             AllowedIPs = 0.0.0.0/0, ::/0
@@ -62,7 +64,11 @@ class RemoteLanAndSharingTest {
             val result = ConfigGenerator(ProfileProvider { wg }, GeneratorSettings(vpnMode=true,blockQuic=block),
                 routing=RoutingInput(route,app.rawline.mobile.route.RuleSetCatalog(emptyList()))).build(1)
             assertNull(result.error)
-            val config = JsonInput.parseObject(result.coreConfig).obj("route")
+            val generated = JsonInput.parseObject(result.coreConfig)
+            val addresses = generated.obj("dns").array("servers").filterIsInstance<JsonObject>()
+                .filter { it.string("detour")=="proxy" }.map { it.string("server") }
+            assertEquals(listOf("10.0.0.1","10.0.0.3"), addresses)
+            val config = generated.obj("route")
             assertEquals("direct",config.string("final"))
             val rules = config.array("rules").filterIsInstance<JsonObject>()
             val sniff = rules.indexOfFirst { it.string("action")=="sniff" }

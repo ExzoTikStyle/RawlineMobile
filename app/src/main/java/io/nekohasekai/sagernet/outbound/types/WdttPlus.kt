@@ -28,7 +28,7 @@ class WdttPlus : Qwdtt() {
     var legacy = false
     /** A plain WDTT link names no client: "wdttplus" (original WDTT protocol) or "qwdtt" for servers that speak its WRAP. */
     var engine = "qwdtt"
-    init { type = "wdttplus"; serverPort = 56000; workers = 18; mode = "wg" }
+    init { type = "wdttplus"; preferTeams = defaultTeams("wdttplus"); serverPort = 56000; workers = 18; mode = "wg" }
 
     override fun displayType() = when {
         !legacy -> "TARVIS (WDTT Plus)"
@@ -62,7 +62,10 @@ class WdttPlus : Qwdtt() {
             clientIds.matches(Regex("[0-9]+(?:,[0-9]+){0,15}"))
     }
 
-    override fun parseFromLink(link: String): Boolean {
+    override fun parseFromLink(link: String): Boolean = readTarvisLink(link).also {
+        if (it) preferTeams = defaultTeams("wdttplus")
+    }
+    private fun readTarvisLink(link: String): Boolean {
         if (!link.startsWith("wdtt://connect?", true)) {
             if (!link.startsWith("wdtt://", true)) return false
             val value = link.substring(7)

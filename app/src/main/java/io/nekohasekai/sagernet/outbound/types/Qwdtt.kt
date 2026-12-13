@@ -45,6 +45,15 @@ open class Qwdtt : Outbound("qwdtt"), app.rawline.mobile.bg.carrier.NativeCarrie
     var deviceIdProvided=false
     /** The lab account's TURN for one launch (AccountLab.turnAccount): never stored, exported or shared. */
     var teams=false
+    var preferTeams = defaultTeams("qwdtt")
+    protected fun defaultTeams(kind: String): Boolean = runCatching {
+        when (kind) {
+            "qwdtt" -> app.rawline.mobile.database.DataStore.relayDefaultQwdttAuth
+            "wdttplus" -> app.rawline.mobile.database.DataStore.relayDefaultWdttplusAuth
+            "mrtt" -> app.rawline.mobile.database.DataStore.relayDefaultMrttAuth
+            else -> "vk"
+        } == "teams"
+    }.getOrDefault(false)
     var turnAccount: JsonObject?=null
     /** Imported from a plain wdtt://host:dtls:wg:local:pass link: shown as WDTT and shared in that form. */
     var wdttLink=false
@@ -61,6 +70,7 @@ open class Qwdtt : Outbound("qwdtt"), app.rawline.mobile.bg.carrier.NativeCarrie
     override fun parseFromJson(obj:JsonObject):Boolean {
         if(obj.string("type") !in listOf("qwdtt","wdtt")) return false
         super.parseFromJson(obj)
+        preferTeams = obj.bool("prefer_teams")
         hashSource = if(obj.string("hash_source") == "auto") "auto" else "manual"
         hashSourceChosen = obj.contains("hash_source")
         manualHashesOverride = obj.bool("manual_hashes_override")
@@ -104,7 +114,10 @@ open class Qwdtt : Outbound("qwdtt"), app.rawline.mobile.bg.carrier.NativeCarrie
         if(wdttWgPort !in 1..65535 || wdttLocalPort !in 1..65535) return false
         return server.isNotEmpty() && serverPort in 1..65535 && rawPort in 1..65535 && directPort in 1..65535 && mode in listOf("raw","wg")
     }
-    override fun parseFromLink(link:String):Boolean {
+    override fun parseFromLink(link:String):Boolean = readQwdttLink(link).also {
+        if (it) preferTeams = defaultTeams("qwdtt")
+    }
+    private fun readQwdttLink(link:String):Boolean {
         if(link.startsWith("wdtt://",true)) {
             val value=link.substring(7);val parts=value.substringBefore('#').split(':')
             if(parts.size !in 5..6) return false
@@ -138,10 +151,11 @@ open class Qwdtt : Outbound("qwdtt"), app.rawline.mobile.bg.carrier.NativeCarrie
         "workers" to workers,"turn_tcp" to turnTcp,"obfs" to obfs,"go_dns" to goDns,"device_id" to deviceId,
         "direct_port" to directPort,"diag_key" to diagKey,"custom_turn_ips" to customTurnIps,
         "vk_anon_path" to vkAnonPath,"captcha_mode" to captchaMode).also {
+            if (preferTeams && type in listOf("qwdtt","wdttplus")) it["prefer_teams"]=true
             if(manualHashesOverride) it["manual_hashes_override"]=true
             if(wdttLink) { it["legacy"]=true;it["wg_port"]=wdttWgPort;it["local_port"]=wdttLocalPort }
         }
-    override fun exportIdentity()=exportToJson().also { it.remove("tag");it.remove("device_id");it.remove("hash_source");it.remove("manual_hashes_override") }
+    override fun exportIdentity()=exportToJson().also { it.remove("prefer_teams");it.remove("tag");it.remove("device_id");it.remove("hash_source");it.remove("manual_hashes_override") }
     override fun exportToLink():String {
         if(wdttLink) return "wdtt://$server:$serverPort:$wdttWgPort:$wdttLocalPort:"+LinkCodec.percentEncodeAll(password)+":"+hashes.joinToString(",")+
             if(name.isNotBlank()) "#"+LinkCodec.percentEncodeAll(name) else ""

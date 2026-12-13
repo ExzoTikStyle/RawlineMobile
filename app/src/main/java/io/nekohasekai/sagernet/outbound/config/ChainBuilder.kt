@@ -466,7 +466,7 @@ internal class ChainBuilder(
             if (tag in listOf(Tags.PROXY, Tags.WARP_BYPASS) &&
                 (profiles.get(hop.id) as? app.rawline.mobile.outbound.types.Sstp)?.useServerDns == true
             ) state.sstpDnsTag = tag
-            if (tag == Tags.PROXY) (hop.outbound as? app.rawline.mobile.outbound.types.WireGuard)?.dnsServer()?.takeIf { it.isNotEmpty() }?.let { state.wireGuardDns = it }
+            if (tag == Tags.PROXY) (hop.outbound as? app.rawline.mobile.outbound.types.WireGuard)?.tunnelResolvers()?.joinToString(",")?.takeIf { it.isNotEmpty() }?.let { state.wireGuardDns = it }
             val result = hop.outbound.buildChecked(ctx)
             if (!result.ok) {
                 state.error += result.error

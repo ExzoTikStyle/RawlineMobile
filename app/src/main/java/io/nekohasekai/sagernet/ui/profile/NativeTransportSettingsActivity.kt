@@ -265,6 +265,7 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
             result["backend"]=backend
         }
         if(type in dnsTypes) for(key in listOf("cert","idle_timeout","keepalive")) if(result.string(key).isBlank()) result.remove(key)
+        if (type in listOf("qwdtt","wdttplus") && accountChoice!=null) result["prefer_teams"]=accountChoice=="teams"
         val candidate = OutboundFactory.newByType(type)
         // A profile may be saved without hashes and get them later; the launch asks for them.
         val checked = if(type in listOf("qwdtt","csqtt","mrtt","wdttplus") && result.array("hashes").isEmpty()) result.copy().also { it["hashes"]=JsonArray.of("0".repeat(16)) } else result
@@ -398,7 +399,8 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
         fun cachedServer()=DataStore.profileCacheStore.getString(cache("server")).orEmpty().trim()
         fun cachedPassword()=DataStore.profileCacheStore.getString(cache("password")).orEmpty()
         fun cachedPort()=DataStore.profileCacheStore.getString(cache("server_port"))?.toIntOrNull() ?: 0
-        if(accountType in listOf("qwdtt","csqtt","wdttplus","freeturn","mrtt")) accountChoice=lab.profileAccount(accountType,cachedServer(),cachedPort(),cachedPassword())
+        if(accountType in listOf("qwdtt","csqtt","wdttplus","freeturn","mrtt")) accountChoice=lab.profileAccount(accountType,cachedServer(),cachedPort(),cachedPassword(),
+            if(accountType in listOf("qwdtt","wdttplus") && (editingOutbound as? app.rawline.mobile.outbound.types.Qwdtt)?.preferTeams==true) "teams" else "")
         val accountPick=Preference(requireContext()).apply { isPersistent=false;setIcon(R.drawable.ic_mobile_people);isVisible=accountChoice!=null }
         fun accountProvider()=if(accountType=="mrtt" && DataStore.profileCacheStore.getString(cache("provider"))=="max") "max" else "vk"
         /** The picker's choices: the first bound account, each bound one, and the hashes where the type has them. */
