@@ -61,7 +61,7 @@ class RemoteLanAndSharingTest {
             })
         }
         for (block in listOf(false,true)) {
-            val result = ConfigGenerator(ProfileProvider { wg }, GeneratorSettings(vpnMode=true,blockQuic=block),
+            val result = ConfigGenerator(ProfileProvider { wg }, GeneratorSettings(vpnMode=true,blockQuic=!block,blockWgQuic=block),
                 routing=RoutingInput(route,app.rawline.mobile.route.RuleSetCatalog(emptyList()))).build(1)
             assertNull(result.error)
             val generated = JsonInput.parseObject(result.coreConfig)
@@ -72,6 +72,8 @@ class RemoteLanAndSharingTest {
             assertEquals("direct",config.string("final"))
             val rules = config.array("rules").filterIsInstance<JsonObject>()
             val sniff = rules.indexOfFirst { it.string("action")=="sniff" }
+            assertEquals(block, rules.any { it.string("action")=="reject" && it.toCompact().contains("example.org") })
+            assertFalse(generated.obj("dns").contains("optimistic"))
             val site = rules.indexOfFirst { it.array("domain_suffix").contains("example.org") && it.string("outbound")=="proxy" }
             assertTrue(sniff >= 0 && site > sniff)
             assertTrue(rules.any { it.array("package_name").contains("org.example.app") && it.string("outbound")=="proxy" })

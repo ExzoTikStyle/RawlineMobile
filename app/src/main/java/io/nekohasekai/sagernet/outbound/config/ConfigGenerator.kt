@@ -1413,7 +1413,7 @@ class ConfigGenerator @JvmOverloads constructor(
         val queryTimeout = validDuration(settings.dnsQueryTimeout)
         if (queryTimeout.isNotEmpty()) dns["timeout"] = queryTimeout
         // The core refuses the config outright when optimistic meets either cache switch.
-        if (settings.dnsOptimistic && !settings.dnsDisableCache && !settings.dnsDisableExpire) {
+        if (state.wireGuardDns.isEmpty() && settings.dnsOptimistic && !settings.dnsDisableCache && !settings.dnsDisableExpire) {
             val optimisticTimeout = validDuration(settings.dnsOptimisticTimeout)
             dns["optimistic"] = if (optimisticTimeout.isEmpty()) true
             else jsonObjectOf("enabled" to true, "timeout" to optimisticTimeout)
@@ -1615,7 +1615,9 @@ class ConfigGenerator @JvmOverloads constructor(
             else -> OutboundIds.toName(defaultOutbound)
         }
         val routeObj = JsonObject()
-        routeObj["rules"] = if (settings.blockQuic && !state.forTest) guardQuic(rules, quicGuardFrom, finalTag != Tags.DIRECT) else rules
+        fun blockUdp443(tag: String) = if (tag in state.wireGuardTags) settings.blockWgQuic else settings.blockQuic
+        routeObj["rules"] = if (!state.forTest && (settings.blockQuic || settings.blockWgQuic))
+            guardQuic(rules, quicGuardFrom, finalTag != Tags.DIRECT && blockUdp443(finalTag), ::blockUdp443) else rules
         val ruleSetDetour = when {
             settings.deferRuleSets -> Tags.PROXY
             settings.enableWarp && settings.warpMode == "masque" && finalTag == Tags.PROXY -> Tags.WARP_BYPASS
@@ -1887,13 +1889,13 @@ private class RecordingProfiles(private val inner: ProfileProvider) : ProfilePro
  * QUIC that a proxy carries badly stalls the browser without an error; refused, it falls back to TCP at once.
  * Only traffic headed for a proxy is refused: each proxy rule from [from] on gets a QUIC twin that rejects.
  */
-internal fun guardQuic(rules: JsonArray, from: Int, finalIsProxy: Boolean): JsonArray {
+internal fun guardQuic(rules: JsonArray, from: Int, finalIsProxy: Boolean, block: (String) -> Boolean = { true }): JsonArray {
     val quic = jsonObjectOf("network" to "udp", "port" to 443)
     val guarded = JsonArray()
     for ((index, item) in rules.withIndex()) {
         val rule = item as? JsonObject
         val outbound = rule?.string("outbound").orEmpty()
-        if (rule != null && index >= from && rule.string("action").ifEmpty { "route" } == "route" && outbound.isNotEmpty() && outbound != Tags.DIRECT) {
+        if (rule != null && index >= from && rule.string("action").ifEmpty { "route" } == "route" && outbound.isNotEmpty() && outbound != Tags.DIRECT && block(outbound)) {
             val condition = rule.copy()
             for (key in listOf("action", "outbound", "override_address", "override_port", "network_strategy", "network_type",
                 "fallback_network_type", "fallback_delay", "udp_disable_domain_unmatch", "udp_connect", "udp_timeout",
